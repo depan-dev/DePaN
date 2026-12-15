@@ -1,0 +1,10 @@
+[package]
+name = "depan-consensus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+depan-core = { path = "../depan-core" }
+depan-crypto = { path = "../depan-crypto" }
+rand = "0.8"

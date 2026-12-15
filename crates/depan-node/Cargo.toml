@@ -1,0 +1,38 @@
+[package]
+name = "depan-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The REPL's `credit` and `airdrop` commands, which mint coins into a
+# node's local ledger out of nothing. Indispensable for testing a network
+# without a genesis allocation, and catastrophic in a build anyone else
+# runs -- so they are off unless a build asks for them by name, rather
+# than on until someone remembers to take them out.
+testnet-mint = []
+
+[dependencies]
+anyhow = "1.0.104"
+argon2 = "0.6.0"
+clap = { version = "4.6.7", features = ["derive"] }
+depan-consensus = { path = "../depan-consensus" }
+depan-core = { path = "../depan-core" }
+depan-crypto = { path = "../depan-crypto" }
+depan-remote = { version = "0.1.0", path = "../depan-remote" }
+hex = "0.4.3"
+hmac = "0.13.0"
+postcard = { version = "1.1.3", features = ["use-std"] }
+qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+rand = "0.8"
+redb = "2.4.0"
+rpassword = "7.5.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
+sha1 = "0.11.0"
+thiserror = "2.0.20"
+tokio = { version = "1.53.1", features = ["rt-multi-thread", "net", "time", "sync", "macros", "io-util", "io-std", "signal", "fs"] }
+zeroize = "1.9.0"
+
+[dev-dependencies]
+hex = "0.4.3"

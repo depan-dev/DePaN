@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/depan-crypto",
+    "crates/depan-core",
+    "crates/depan-consensus",
+    "crates/depan-node",
+    "crates/depan-remote",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"

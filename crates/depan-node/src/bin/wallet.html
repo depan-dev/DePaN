@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>DePaN wallet</title>
+<style>
+  :root {
+    --bg: #faf9f7; --card: #ffffff; --line: #e3e0d9; --ink: #1f1e1c;
+    --muted: #6b6862; --accent: #185fa5; --accent-bg: #e6f1fb;
+    --ok: #0f6e56; --ok-bg: #e1f5ee; --warn: #854f0b; --warn-bg: #faeeda;
+    --bad: #a32d2d; --bad-bg: #fcebeb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1917; --card: #232220; --line: #35332f; --ink: #f0eee9;
+      --muted: #a09c94; --accent: #85b7eb; --accent-bg: #0c447c;
+      --ok: #5dcaa5; --ok-bg: #085041; --warn: #fac775; --warn-bg: #633806;
+      --bad: #f09595; --bad-bg: #791f1f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 64px; background: var(--bg); color: var(--ink);
+    font: 400 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 460px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 500; margin: 0 0 12px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 20px; word-break: break-all; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .balance { font-size: 30px; font-weight: 500; margin: 2px 0 0; letter-spacing: -0.01em; }
+  .unit { font-size: 13px; color: var(--muted); margin: 0; }
+  .row { display: flex; gap: 8px; }
+  button {
+    font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 8px;
+    border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.primary { background: var(--accent-bg); border-color: var(--accent-bg); color: var(--accent); }
+  button.tab { flex: 1; }
+  button.tab[aria-selected="true"] { background: var(--accent-bg); border-color: var(--accent-bg); color: var(--accent); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input {
+    font: inherit; font-size: 14px; width: 100%; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; word-break: break-all; }
+  .note { font-size: 13px; padding: 10px 12px; border-radius: 8px; margin-top: 12px; }
+  .note.ok { background: var(--ok-bg); color: var(--ok); }
+  .note.bad { background: var(--bad-bg); color: var(--bad); }
+  .check { font-size: 13px; margin: 5px 0 0; }
+  .check:empty { margin: 0; }
+  .check.ok { color: var(--ok); }
+  .check.warn { color: var(--warn); }
+  .check.bad { color: var(--bad); }
+  .reference { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+  .reference-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--muted); }
+  .reference p { margin: 4px 0 0; }
+  button.link { background: none; border: none; padding: 0; color: var(--accent); font-size: 13px; cursor: pointer; }
+  button.link:hover:not(:disabled) { text-decoration: underline; }
+  .quote { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
+  .quote div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .quote dt { color: var(--muted); }
+  .quote dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .quote .after { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; font-weight: 500; }
+  .quote.short dd.after-value { color: var(--bad); }
+  .pay { border-top: 1px solid var(--line); padding: 11px 0; }
+  .pay:last-child { padding-bottom: 0; }
+  .pay .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .pay .who { font-size: 14px; }
+  .pay .amt { font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .pay .bot { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-top: 3px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 8px; white-space: nowrap; }
+  .tag.ok { background: var(--ok-bg); color: var(--ok); }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  .empty { color: var(--muted); font-size: 14px; }
+  .qrwrap { display: flex; justify-content: center; margin: 16px 0 4px; }
+  .qrwrap img { background: #fff; padding: 8px; border-radius: 8px; display: block; }
+  .req { border-top: 1px solid var(--line); padding: 12px 0; }
+  .req .head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .req .what { font-size: 14px; }
+  .req .state { font-size: 13px; margin-top: 4px; }
+  .req .state.settled { color: var(--ok); }
+  .req .state.short { color: var(--warn); }
+  .req .state.overpaid { color: var(--bad); }
+  .req .state.open, .req .state.received { color: var(--muted); }
+  .req .acts { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .req .acts button { font-size: 13px; padding: 5px 10px; }
+  .banner { font-size: 14px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+  .banner.ok { background: var(--ok-bg); color: var(--ok); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  #notify-row { margin-bottom: 16px; }
+  #notify { font-size: 13px; width: 100%; }
+  @media (max-width: 520px) {
+    body { padding: 16px 12px 48px; }
+    .card { padding: 14px; border-radius: 10px; }
+    .balance { font-size: 26px; }
+    .row { flex-wrap: wrap; }
+    button.tab { flex: 1 1 30%; padding: 11px 6px; }
+    button { padding: 12px 14px; }
+    input { padding: 12px 11px; font-size: 16px; }
+    .pay .top, .pay .bot, .req .head { flex-wrap: wrap; }
+    .qrwrap img { width: 100%; max-width: 260px; height: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>DePaN wallet</h1>
+  <p class="sub" id="address">…</p>
+  <p class="sub" id="chain" hidden></p>
+
+  <div class="banner ok" id="arrived" hidden></div>
+  <div class="banner warn" id="offline" hidden>Not connected to the wallet. Trying again…</div>
+  <div class="row" id="notify-row"><button id="notify">Let this notify me when money arrives</button></div>
+
+  <div class="card">
+    <p class="unit">Balance</p>
+    <p class="balance" id="balance">…</p>
+    <p class="unit">DePaN</p>
+  </div>
+
+  <div class="row" style="margin-bottom:16px">
+    <button class="tab" id="tab-send" aria-selected="true">Send</button>
+    <button class="tab" id="tab-receive" aria-selected="false">Receive</button>
+    <button class="tab" id="tab-shop" aria-selected="false">Get paid</button>
+  </div>
+
+  <div class="card" id="panel-send">
+    <h2>Send a payment</h2>
+    <label for="to">To: an address, or a payment link</label>
+    <input id="to" class="mono" placeholder="d3p4n1… or depan:…" autocomplete="off" spellcheck="false">
+    <p class="check" id="to-check" aria-live="polite"></p>
+    <label for="amount">Amount in DePaN</label>
+    <input id="amount" inputmode="decimal" placeholder="e.g. 1.5" autocomplete="off">
+    <p class="check bad" id="amount-check" aria-live="polite"></p>
+    <dl class="quote" id="quote" hidden aria-live="polite">
+      <div><dt>Amount</dt><dd id="q-amount"></dd></div>
+      <div><dt>Fee (0.01%)</dt><dd id="q-fee"></dd></div>
+      <div><dt>Leaves your account</dt><dd id="q-total"></dd></div>
+      <div class="after"><dt id="q-after-label">Balance after</dt><dd class="after-value" id="q-after"></dd></div>
+    </dl>
+    <div class="reference" id="reference-box" hidden>
+      <div class="reference-head">
+        <span>Payment reference, from the payment link</span>
+        <button class="link" id="reference-clear" type="button">Remove</button>
+      </div>
+      <p class="mono" id="reference"></p>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="do-send">Send</button>
+    </div>
+    <div id="send-note"></div>
+  </div>
+
+  <div class="card" id="panel-receive" hidden>
+    <h2>Receive a payment</h2>
+    <label for="want">Amount to ask for, if you want to name one</label>
+    <input id="want" inputmode="decimal" placeholder="optional" autocomplete="off">
+    <div class="qrwrap" id="recv-qrwrap" hidden><img id="recv-qr" alt="QR code of your payment link" width="180" height="180"></div>
+    <label>Your address</label>
+    <p class="mono" id="recv-address" style="margin:0"></p>
+    <label>As a payment link</label>
+    <p class="mono" id="recv-uri" style="margin:0"></p>
+    <div class="row" style="margin-top:16px">
+      <button id="copy-uri">Copy link</button>
+    </div>
+    <div id="recv-note"></div>
+  </div>
+
+  <div class="card" id="panel-shop" hidden>
+    <h2>Ask to be paid</h2>
+    <label for="shop-amount">Amount in DePaN</label>
+    <input id="shop-amount" inputmode="decimal" placeholder="empty: the payer chooses" autocomplete="off">
+    <label for="shop-note">What it is for, for your own records</label>
+    <input id="shop-note" placeholder="e.g. order 7 — blue widget" autocomplete="off">
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="do-request">Create request</button>
+    </div>
+    <div id="shop-note-out"></div>
+    <div id="requests" style="margin-top:4px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Received</h2>
+    <div id="payments" style="max-height:360px;overflow-y:auto"><p class="empty">Looking…</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Sent</h2>
+    <div id="sent" style="max-height:360px;overflow-y:auto"><p class="empty">Looking…</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Earned</h2>
+    <div id="earned" style="max-height:360px;overflow-y:auto"><p class="empty">Looking…</p></div>
+  </div>
+</main>
+
+<script>
+const token = new URLSearchParams(location.search).get("token") || sessionStorage.getItem("depan-token") || "";
+if (new URLSearchParams(location.search).get("token")) {
+  sessionStorage.setItem("depan-token", token);
+  history.replaceState(null, "", location.pathname);
+}
+
+async function api(path, options) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "X-Depan-Token": token, ...(options && options.body ? { "Content-Type": "application/json" } : {}) },
+  });
+  const body = await response.json().catch(() => ({ error: "the wallet answered something unreadable" }));
+  if (!response.ok) throw new Error(body.error || "that did not work");
+  return body;
+}
+
+function note(where, kind, text) {
+  document.getElementById(where).innerHTML = "";
+  if (!text) return;
+  const div = document.createElement("div");
+  div.className = "note " + kind;
+  div.textContent = text;
+  document.getElementById(where).append(div);
+}
+
+function short(address) {
+  return address.length > 18 ? address.slice(0, 12) + "…" + address.slice(-4) : address;
+}
+
+// Which chain this wallet signs for. A chain whose id comes from its genesis
+// cannot be mixed up with an earlier start of the same network.
+async function showChain() {
+  try {
+    const version = await api("/api/version");
+    if (version.chain_id == null) return;
+    const line = document.getElementById("chain");
+    line.textContent = "Chain " + version.chain_id + " · genesis " + String(version.genesis_hash).slice(0, 16) + "…" +
+      (version.bound_to_genesis ? "" : " (id not bound to the genesis)");
+    line.title = "genesis " + version.genesis_hash;
+    line.hidden = false;
+  } catch (e) {
+    // Shown when it can be; the wallet works without it.
+  }
+}
+
+async function refreshAccount() {
+  try {
+    const account = await api("/api/account");
+    document.getElementById("address").textContent = account.address;
+    document.getElementById("balance").textContent = account.balance;
+    document.getElementById("recv-address").textContent = account.address;
+  } catch (e) {
+    document.getElementById("balance").textContent = "—";
+    document.getElementById("address").textContent = e.message;
+  }
+}
+
+async function refreshPayments() {
+  try {
+    const answer = await api("/api/payments?rounds=600");
+    drawPayments(answer.payments);
+  } catch (e) {
+    const target = document.getElementById("payments");
+    target.innerHTML = '<p class="empty"></p>';
+    target.firstChild.textContent = e.message;
+  }
+}
+
+function drawPayments(payments) {
+  const target = document.getElementById("payments");
+  {
+    if (!payments.length) {
+      target.innerHTML = '<p class="empty">Nothing yet.</p>';
+      return;
+    }
+    target.innerHTML = "";
+    for (const p of payments) {
+      const row = document.createElement("div");
+      row.className = "pay";
+      const tag = p.confirmed
+        ? '<span class="tag ok">confirmed</span>'
+        : '<span class="tag warn">' + p.depth + " of " + p.needs + " blocks</span>";
+      const ref = p.reference
+        ? '<span class="mono" style="color:var(--muted)">ref ' + p.reference.slice(0, 12) + "…</span>"
+        : '<span class="mono" style="color:var(--muted)">round ' + p.round + "</span>";
+      row.innerHTML =
+        '<div class="top"><span class="who">From ' + short(p.from) + '</span><span class="amt">+' + p.amount + "</span></div>" +
+        '<div class="bot">' + ref + tag + "</div>";
+      target.append(row);
+    }
+  }
+}
+
+async function refreshSent() {
+  try {
+    const answer = await api("/api/sent");
+    drawSent(answer.sent);
+  } catch (e) {
+    const target = document.getElementById("sent");
+    target.innerHTML = '<p class="empty"></p>';
+    target.firstChild.textContent = e.message;
+  }
+}
+
+async function refreshEarned() {
+  try {
+    drawEarned(await api("/api/earned"));
+  } catch (e) {
+    const target = document.getElementById("earned");
+    target.innerHTML = '<p class="empty"></p>';
+    target.firstChild.textContent = e.message;
+  }
+}
+
+function drawEarned(earned) {
+  const target = document.getElementById("earned");
+  target.innerHTML = "";
+  if (!earned.hours.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Nothing yet. A running node or pool earns here; a wallet on its own doesn't.";
+    target.append(empty);
+    return;
+  }
+  const parts = (e) => [["mining", e.mining], ["fees", e.fees], ["vesting", e.vesting], ["airdrop", e.airdrop]]
+    .filter(([, value]) => Number(value) > 0)
+    .map(([name, value]) => name + " " + value);
+  const line = (left, right) => {
+    const row = document.createElement("div");
+    row.className = "pay";
+    const top = document.createElement("div");
+    top.className = "top";
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = left;
+    top.append(who);
+    const bot = document.createElement("div");
+    bot.className = "bot";
+    const text = document.createElement("span");
+    text.className = "mono";
+    text.style.color = "var(--muted)";
+    right.forEach((part, i) => {
+      const piece = document.createElement("span");
+      piece.style.whiteSpace = "nowrap";
+      piece.textContent = part + (i < right.length - 1 ? ", " : "");
+      text.append(piece, " ");
+    });
+    bot.append(text);
+    row.append(top, bot);
+    target.append(row);
+  };
+  line("In total", parts(earned));
+  for (const hour of earned.hours) {
+    line(new Date(hour.starts_at * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" }), parts(hour));
+  }
+  if (!earned.complete) {
+    const more = document.createElement("p");
+    more.className = "empty";
+    more.textContent = "The node answering doesn't know what was earned before this.";
+    target.append(more);
+  }
+}
+
+function drawSent(payments) {
+  const target = document.getElementById("sent");
+  if (!payments.length) {
+    target.innerHTML = '<p class="empty">Nothing yet.</p>';
+    return;
+  }
+  target.innerHTML = "";
+  for (const p of payments) {
+    const row = document.createElement("div");
+    row.className = "pay";
+    const tag = p.confirmed
+      ? '<span class="tag ok">confirmed</span>'
+      : '<span class="tag warn">' + p.depth + " of " + p.needs + " blocks</span>";
+    row.innerHTML =
+      '<div class="top"><span class="who">To ' + short(p.to) + '</span><span class="amt">-' + p.amount + "</span></div>" +
+      '<div class="bot"><span class="mono" style="color:var(--muted)">round ' + p.round + ", fee " + p.fee + "</span>" + tag + "</div>";
+    target.append(row);
+  }
+}
+
+const expanded = new Set();
+
+function qrFor(uri) {
+  return "/api/qr?token=" + encodeURIComponent(token) + "&data=" + encodeURIComponent(uri);
+}
+
+async function refreshReceive() {
+  const want = document.getElementById("want").value.trim();
+  try {
+    const answer = await api("/api/receive?amount=" + encodeURIComponent(want));
+    document.getElementById("recv-address").textContent = answer.address;
+    document.getElementById("recv-uri").textContent = answer.uri;
+    document.getElementById("recv-qr").src = qrFor(answer.uri);
+    document.getElementById("recv-qrwrap").hidden = false;
+    note("recv-note", "ok", "");
+  } catch (e) {
+    note("recv-note", "bad", e.message);
+  }
+}
+
+function describeRequest(r) {
+  if (r.state === "settled") return "Paid in full — " + r.received;
+  if (r.state === "short") return "Part paid — " + r.received + " of " + r.expected + ", still short " + r.missing;
+  if (r.state === "overpaid") return "Overpaid — " + r.received + " against " + r.expected + ", " + r.extra + " too much";
+  if (r.state === "received") return "Received " + r.received + ", no amount was asked";
+  if (r.expected === "0.00000000") return "Nothing paid yet — the payer chooses the amount";
+  return "Nothing paid yet — waiting for " + r.expected;
+}
+
+async function refreshRequests() {
+  const target = document.getElementById("requests");
+  try {
+    const answer = await api("/api/requests");
+    if (!answer.requests.length) {
+      target.innerHTML = '<p class="empty" style="border-top:1px solid var(--line);padding-top:12px">No open requests.</p>';
+      return;
+    }
+    target.innerHTML = "";
+    for (const r of answer.requests) {
+      const row = document.createElement("div");
+      row.className = "req";
+
+      const head = document.createElement("div");
+      head.className = "head";
+      const what = document.createElement("span");
+      what.className = "what";
+      what.textContent = r.note || r.reference.slice(0, 12) + "…";
+      const asked = document.createElement("span");
+      asked.className = "what";
+      asked.textContent = r.expected === "0.00000000" ? "any amount" : r.expected;
+      head.append(what, asked);
+
+      const state = document.createElement("p");
+      state.className = "state " + r.state;
+      state.textContent = describeRequest(r);
+      if (r.payments > 0) {
+        state.textContent += r.confirmed ? " · confirmed" : " · not yet confirmed";
+      }
+
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      const show = document.createElement("button");
+      show.textContent = "Show QR";
+      const copy = document.createElement("button");
+      copy.textContent = "Copy link";
+      const forget = document.createElement("button");
+      forget.textContent = "Forget";
+      acts.append(show, copy, forget);
+
+      // For a payer on a computer, who cannot scan the screen they are
+      // looking at: the link carries the same address, amount and
+      // reference as the QR, and the Send tab takes it whole.
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(r.uri);
+          note("shop-note-out", "ok", "Link copied. Whoever pays pastes it into To.");
+        } catch {
+          note("shop-note-out", "bad", "Could not reach the clipboard. Select the link below and copy it.");
+        }
+      };
+
+      const qr = document.createElement("div");
+      qr.className = "qrwrap";
+      const img = document.createElement("img");
+      img.width = 180;
+      img.height = 180;
+      img.alt = "QR code for this payment request";
+      img.src = qrFor(r.uri);
+      qr.append(img);
+
+      // Whether this one is open survives the rebuild. The list
+      // refreshes itself every few seconds, and without this the code
+      // a shopkeeper is holding up to a customer disappears mid-scan.
+      const open = expanded.has(r.reference);
+      qr.hidden = !open;
+      show.textContent = open ? "Hide QR" : "Show QR";
+
+      show.onclick = () => {
+        qr.hidden = !qr.hidden;
+        show.textContent = qr.hidden ? "Show QR" : "Hide QR";
+        if (qr.hidden) expanded.delete(r.reference);
+        else expanded.add(r.reference);
+      };
+      forget.onclick = async () => {
+        forget.disabled = true;
+        try {
+          await api("/api/requests/forget", { method: "POST", body: JSON.stringify({ reference: r.reference }) });
+          refreshRequests();
+        } catch (e) {
+          note("shop-note-out", "bad", e.message);
+          forget.disabled = false;
+        }
+      };
+
+      const uri = document.createElement("p");
+      uri.className = "mono";
+      uri.style.color = "var(--muted)";
+      uri.style.margin = "8px 0 0";
+      uri.textContent = r.uri;
+
+      row.append(head, state, acts, qr, uri);
+      target.append(row);
+    }
+  } catch (e) {
+    target.innerHTML = '<p class="empty"></p>';
+    target.firstChild.textContent = e.message;
+  }
+}
+
+document.getElementById("do-request").onclick = async () => {
+  const amount = document.getElementById("shop-amount").value.trim();
+  const noteText = document.getElementById("shop-note").value.trim();
+  const button = document.getElementById("do-request");
+  button.disabled = true;
+  try {
+    await api("/api/requests", { method: "POST", body: JSON.stringify({ amount, note: noteText }) });
+    document.getElementById("shop-amount").value = "";
+    document.getElementById("shop-note").value = "";
+    // Says which kind of request it made. A placeholder that looked like
+    // a value once had someone create three "any amount" requests while
+    // believing they had asked for one.
+    note(
+      "shop-note-out",
+      "ok",
+      amount
+        ? "Request for " + amount + " DePaN created. Show the QR, or copy the link, for whoever is paying."
+        : "Request created without an amount, so the payer chooses how much. To ask for a set amount, fill one in."
+    );
+    refreshRequests();
+  } catch (e) {
+    note("shop-note-out", "bad", e.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+function showTab(which) {
+  for (const name of ["send", "receive", "shop"]) {
+    const on = name === which;
+    document.getElementById("tab-" + name).setAttribute("aria-selected", String(on));
+    document.getElementById("panel-" + name).hidden = !on;
+  }
+  if (which === "receive") refreshReceive();
+  if (which === "shop") refreshRequests();
+}
+
+document.getElementById("tab-send").onclick = () => showTab("send");
+document.getElementById("tab-receive").onclick = () => showTab("receive");
+document.getElementById("tab-shop").onclick = () => showTab("shop");
+document.getElementById("want").oninput = refreshReceive;
+
+document.getElementById("copy-uri").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(document.getElementById("recv-uri").textContent);
+    note("recv-note", "ok", "Copied.");
+  } catch {
+    note("recv-note", "bad", "Could not reach the clipboard. Select the link and copy it.");
+  }
+};
+
+// The reference only ever comes from a payment link: it is shown, not
+// typed. A 64-character code is never typed by hand, and what people
+// did type into a field for it was a message, which does not travel
+// with a payment. Remove drops it, to pay the same address without
+// settling that request.
+let reference = "";
+function setReference(value) {
+  reference = value;
+  document.getElementById("reference").textContent = value;
+  document.getElementById("reference-box").hidden = !value;
+}
+document.getElementById("reference-clear").onclick = () => setReference("");
+
+// A payment link pasted where the address goes is taken apart into the
+// three fields, so a reference never has to be typed by hand. The payer
+// still sees what was filled in and still presses Send.
+//
+// At once on a paste or a drop; otherwise only when the field is left
+// or Send is pressed. Reacting to every keystroke would empty the field
+// the moment someone typing a link by hand reached "depan:".
+function takePaymentLink() {
+  const field = document.getElementById("to");
+  const text = field.value.trim();
+  if (!text.toLowerCase().startsWith("depan:")) return;
+  const [address, query = ""] = text.slice("depan:".length).split("?", 2);
+  const params = new URLSearchParams(query);
+  field.value = address;
+  if (params.get("amount")) document.getElementById("amount").value = params.get("amount");
+  // A link without a reference is an ordinary payment, so a reference
+  // left over from an earlier link must not ride along with this one.
+  setReference(params.get("ref") || "");
+  note("send-note", "ok", "Filled in from the payment link. Check it, then send.");
+  scheduleQuote();
+}
+document.getElementById("to").addEventListener("input", (e) => {
+  if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") takePaymentLink();
+});
+document.getElementById("to").addEventListener("change", takePaymentLink);
+
+// The address check and the cost of the payment, while it is typed.
+// Both are the daemon's answers, not worked out here: its address check
+// and fee rule are the ones the payment itself goes through. Answers
+// arriving out of order are dropped, so a slow one never overwrites a
+// newer one.
+let quoteSeq = 0;
+let quoteTimer = null;
+
+function setCheck(id, kind, text) {
+  const p = document.getElementById(id);
+  p.className = "check " + kind;
+  p.textContent = text || "";
+}
+
+async function refreshQuote() {
+  const to = document.getElementById("to").value.trim();
+  const amount = document.getElementById("amount").value.trim();
+  const box = document.getElementById("quote");
+  const seq = ++quoteSeq;
+  if (!to && !amount) {
+    setCheck("to-check", "", "");
+    setCheck("amount-check", "bad", "");
+    box.hidden = true;
+    return;
+  }
+  let answer;
+  try {
+    answer = await api("/api/quote?" + new URLSearchParams({ to, amount }));
+  } catch (e) {
+    if (seq === quoteSeq) setCheck("amount-check", "bad", e.message);
+    return;
+  }
+  if (seq !== quoteSeq) return;
+
+  if (!answer.to) setCheck("to-check", "", "");
+  else if (!answer.to.ok) setCheck("to-check", "bad", "✗ " + answer.to.error);
+  else if (answer.to.warning) setCheck("to-check", "warn", "⚠ Valid, but " + answer.to.warning + ".");
+  else setCheck("to-check", "ok", "✓ A valid DePaN address. Its checksum matches.");
+
+  setCheck("amount-check", "bad", answer.amount_error || "");
+  if (!answer.fee) {
+    box.hidden = true;
+    return;
+  }
+  document.getElementById("q-amount").textContent = answer.amount;
+  document.getElementById("q-fee").textContent = answer.fee;
+  document.getElementById("q-total").textContent = answer.total;
+  const short = answer.balance_after === null;
+  box.classList.toggle("short", short);
+  document.getElementById("q-after-label").textContent = short ? "Not enough: your balance is" : "Balance after";
+  document.getElementById("q-after").textContent = short ? answer.balance : answer.balance_after;
+  box.hidden = false;
+}
+
+function scheduleQuote() {
+  clearTimeout(quoteTimer);
+  quoteTimer = setTimeout(refreshQuote, 250);
+}
+document.getElementById("to").addEventListener("input", scheduleQuote);
+document.getElementById("amount").addEventListener("input", scheduleQuote);
+
+document.getElementById("do-send").onclick = async () => {
+  // A link still in the field is filled in, not sent: the payer gets to
+  // see the amount it asks for before any money moves.
+  if (document.getElementById("to").value.trim().toLowerCase().startsWith("depan:")) return takePaymentLink();
+  const to = document.getElementById("to").value.trim();
+  const amount = document.getElementById("amount").value.trim();
+  if (!to) return note("send-note", "bad", "Enter an address to pay.");
+  if (!amount) return note("send-note", "bad", "Enter an amount.");
+  if (reference && !/^[0-9a-fA-F]{64}$/.test(reference)) {
+    return note("send-note", "bad", "This payment link holds no valid payment reference. Ask the payee for a new link, or remove the reference.");
+  }
+
+  const button = document.getElementById("do-send");
+  button.disabled = true;
+  note("send-note", "ok", "Sending, and waiting for a block. This usually takes a minute or two, at most two and a half.");
+  try {
+    const answer = await api("/api/send", { method: "POST", body: JSON.stringify({ to, amount, reference }) });
+    if (answer.paid) {
+      note("send-note", "ok", answer.message);
+      document.getElementById("to").value = "";
+      document.getElementById("amount").value = "";
+      setReference("");
+      refreshQuote();
+    } else {
+      note("send-note", "bad", answer.message);
+    }
+  } catch (e) {
+    note("send-note", "bad", e.message);
+  } finally {
+    button.disabled = false;
+    refreshAccount();
+    refreshSent();
+  }
+};
+
+let seenPayments = null;
+
+function applySnapshot(state) {
+  document.getElementById("address").textContent = state.address;
+  document.getElementById("balance").textContent = state.balance;
+  document.getElementById("recv-address").textContent = state.address;
+  drawPayments(state.payments);
+  if (state.sent) drawSent(state.sent);
+  if (state.earned) drawEarned(state.earned);
+
+  const arriving = state.payments.map((p) => p.transaction);
+  if (seenPayments !== null) {
+    const fresh = state.payments.filter((p) => !seenPayments.has(p.transaction));
+    for (const p of fresh) announce(p);
+    if (fresh.length && !document.getElementById("panel-shop").hidden) refreshRequests();
+  }
+  seenPayments = new Set(arriving);
+}
+
+function announce(payment) {
+  const banner = document.getElementById("arrived");
+  banner.textContent = "Received " + payment.amount + " from " + short(payment.from);
+  banner.hidden = false;
+  clearTimeout(announce.timer);
+  announce.timer = setTimeout(() => { banner.hidden = true; }, 20000);
+  if (window.Notification && Notification.permission === "granted") {
+    new Notification("DePaN", { body: banner.textContent });
+  }
+}
+
+function listen() {
+  const source = new EventSource("/api/events?token=" + encodeURIComponent(token));
+  source.onmessage = (event) => {
+    document.getElementById("offline").hidden = true;
+    try { applySnapshot(JSON.parse(event.data)); } catch {}
+  };
+  source.onerror = async () => {
+    source.close();
+    // An EventSource error says nothing about why, and the two whys
+    // want opposite things from the reader: a daemon that is down
+    // comes back on its own, while a token that no longer works never
+    // will. A plain request tells them apart.
+    const banner = document.getElementById("offline");
+    let expired = false;
+    try {
+      const probe = await fetch("/api/account", { headers: { "X-Depan-Token": token } });
+      expired = probe.status === 401;
+    } catch {}
+    banner.textContent = expired
+      ? "This link has expired. The wallet issues a new one each time it starts — run it again and open the link it prints."
+      : "Not connected to the wallet. Trying again…";
+    banner.hidden = false;
+    if (!expired) setTimeout(listen, 3000);
+  };
+}
+
+document.getElementById("notify").onclick = async () => {
+  if (!window.Notification) return;
+  await Notification.requestPermission();
+  document.getElementById("notify").hidden = Notification.permission !== "default";
+};
+if (!window.Notification || Notification.permission !== "default") {
+  document.getElementById("notify").hidden = true;
+}
+
+showChain();
+refreshAccount();
+refreshPayments();
+refreshSent();
+refreshEarned();
+listen();
+</script>
+</body>
+</html>

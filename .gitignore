@@ -1,0 +1,20 @@
+# Rust
+/target/
+**/target/
+
+# Wallets, passphrases and node data: never commit these
+wallet*.txt
+*.env
+*.data/
+*.db
+*.db-shm
+*.db-wal
+/network*.json
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.log
